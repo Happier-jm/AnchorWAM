@@ -1,0 +1,10 @@
+# @package _global_
+# AnchorWAM on RoboCasa (three cameras, 224x672).
+defaults:
+  - override /data: robocasa_anchor
+  - override /model: fastwam
+  - _self_
+
+model:
+  anchor:
+    cam_regions: [[0, 0, 7, 7], [0, 7, 7, 7], [0, 14, 7, 7]]

@@ -1,0 +1,10 @@
+# @package _global_
+# AnchorWAM on LIBERO (two cameras, 224x448).
+defaults:
+  - override /data: libero_anchor
+  - override /model: fastwam
+  - _self_
+
+model:
+  anchor:
+    n_cams: 2

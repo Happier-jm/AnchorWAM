@@ -1,0 +1,13 @@
+# AnchorWAM on LIBERO: two cameras resized to 224x224 and concatenated horizontally (224x448).
+# Policy outputs are poses relative to the last commanded goal, executed with absolute OSC control.
+train:
+  absolute_pose_policy: true
+  stats_path: ${oc.env:ANCHORWAM_CKPT_DIR,./checkpoints}/anchorwam_libero/action_stats.json
+  context_len: 128
+  processor:
+    action_output_dim: 10   # xyz + 6D + gripper
+    proprio_output_dim: 20  # eef xyz + 6D + 2 fingers, + lag of the last commanded goal behind the eef (xyz + 6D)
+  num_frames: 33
+  action_video_freq_ratio: 4
+  video_size: [224, 448]
+  concat_multi_camera: horizontal

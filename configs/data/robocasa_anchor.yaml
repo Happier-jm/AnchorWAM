@@ -1,0 +1,12 @@
+# AnchorWAM on RoboCasa (24 atomic tasks): three cameras resized to 224x224 and concatenated horizontally (224x672).
+train:
+  absolute_pose_policy: true
+  stats_path: ${oc.env:ANCHORWAM_CKPT_DIR,./checkpoints}/anchorwam_robocasa/action_stats.json
+  context_len: 128
+  processor:
+    action_output_dim: 10
+    proprio_output_dim: 20
+  num_frames: 33
+  action_video_freq_ratio: 4
+  video_size: [224, 672]
+  concat_multi_camera: h3

@@ -1,0 +1,90 @@
+diff --git a/libero/libero/__init__.py b/libero/libero/__init__.py
+index ce93064..0f0cf79 100644
+--- a/libero/libero/__init__.py
++++ b/libero/libero/__init__.py
+@@ -3,7 +3,7 @@ import yaml
+ 
+ # This is a default path for localizing all the benchmark related files
+ libero_config_path = os.environ.get(
+-    "LIBERO_CONFIG_PATH", os.path.expanduser("~/.libero")
++    "LIBERO_CONFIG_PATH", os.path.expanduser("~/.libero_plus")  # [local patch] default was ~/.libero (used by the original LIBERO install)
+ )
+ config_file = os.path.join(libero_config_path, "config.yaml")
+ 
+diff --git a/libero/libero/benchmark/__init__.py b/libero/libero/benchmark/__init__.py
+index 8156148..f43a22d 100644
+--- a/libero/libero/benchmark/__init__.py
++++ b/libero/libero/benchmark/__init__.py
+@@ -43,7 +43,41 @@ class Task(NamedTuple):
+     init_states_file: str
+ 
+ 
++# [local patch] LIBERO_PLUS_FIX_LANG=1: for non-Language perturbations, the upstream
++# code derives task.language from the *variant* file name, so perturbation ids
++# ("... view 0 0 100 2 352 initstate 0", "... light 3", "... table 17", "... add 5",
++# "... level2 sample1", "... moved") leak into the policy prompt (upstream issues
++# #48/#64/#65). With the flag set, the perturbation suffixes are stripped first and
++# the language is derived from the base task name exactly as in original LIBERO
++# (identical to the instructions in the LIBERO training data). "_language_" tasks
++# are untouched (rewritten instruction is read from their BDDL as upstream does).
++LIBERO_PLUS_FIX_LANG = os.environ.get("LIBERO_PLUS_FIX_LANG", "0").strip().lower() in ("1", "true", "yes")
++
++_PERTURB_SUFFIX_RE = re.compile(
++    r"_(?:"
++    r"view_-?\d+_-?\d+_-?\d+_-?\d+_-?\d+_initstate_\d+(?:_noise_\d+)?"  # camera / robot init / noise
++    r"|table_\d+|tb_\d+"  # background textures
++    r"|light_\d+"  # light
++    r"|add_\d+|level\d+_sample\d+|moved"  # objects layout
++    r")$"
++)
++
++
++def strip_perturbation_suffix(x):
++    """Strip LIBERO-plus perturbation suffixes (repeatedly) from a task name / bddl file name."""
++    ext = ""
++    if x.endswith(".bddl"):
++        x, ext = x[: -len(".bddl")], ".bddl"
++    while True:
++        y = _PERTURB_SUFFIX_RE.sub("", x)
++        if y == x:
++            return x + ext
++        x = y
++
++
+ def grab_language_from_filename(suite_name, x):
++    if LIBERO_PLUS_FIX_LANG and "_language_" not in x:
++        x = strip_perturbation_suffix(x)
+     if "_language_" not in x:
+         if x[0].isupper():  # LIBERO-100
+             if "SCENE10" in x:
+@@ -183,7 +217,7 @@ class Benchmark(abc.ABC):
+                 self.tasks[i].init_states_file,
+             )
+ 
+-        init_states = torch.load(init_states_path)
++        init_states = torch.load(init_states_path, weights_only=False)  # [local patch] torch>=2.6 defaults to weights_only=True
+         return init_states
+     
+     def get_task_init_states(self, i):
+@@ -239,7 +273,7 @@ class Benchmark(abc.ABC):
+         
+         # print("====init_states_path=====", init_states_path)
+ 
+-        init_states = torch.load(init_states_path)
++        init_states = torch.load(init_states_path, weights_only=False)  # [local patch] torch>=2.6 defaults to weights_only=True
+         if "_add_" in self.tasks[i].init_states_file or "_level" in self.tasks[i].init_states_file:
+             init_states = init_states.reshape(1, -1)
+         return init_states
+diff --git a/libero/libero/envs/env_wrapper.py b/libero/libero/envs/env_wrapper.py
+index be94797..9fc4eb2 100644
+--- a/libero/libero/envs/env_wrapper.py
++++ b/libero/libero/envs/env_wrapper.py
+@@ -102,7 +102,7 @@ def plasma_fractal(mapsize=256, wibbledecay=3):
+     'mapsize' must be a power of two.
+     """
+     assert (mapsize & (mapsize - 1) == 0)
+-    maparray = np.empty((mapsize, mapsize), dtype=np.float_)
++    maparray = np.empty((mapsize, mapsize), dtype=np.float64)
+     maparray[0, 0] = 0
+     stepsize = mapsize
+     wibble = 100
